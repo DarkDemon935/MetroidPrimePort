@@ -39,6 +39,10 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
           rustup target add aarch64-linux-android
+          # Dawn from source wants Ninja 1.11 or newer.
+          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" install -q ninja
+          cp "$("$RUNNER_TEMP/v/bin/python" -c 'import ninja; print(ninja.BIN_DIR)')/ninja" "$ANDROID_HOME/cmake/3.31.5/bin/ninja"
+          "$ANDROID_HOME/cmake/3.31.5/bin/ninja" --version
       # Signed with the project's own key, so the APK installs over a release
       # without an uninstall (which would delete the save).
       - name: Build

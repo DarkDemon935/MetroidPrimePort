@@ -51,7 +51,11 @@ jobs:
             libxkbcommon-devel mesa-libEGL-devel mesa-libGL-devel \
             freetype-devel libpng-devel zlib-devel bzip2-devel brotli-devel \
             libzstd-devel openssl-devel ccache \
-            systemd-devel libusb1-devel
+            systemd-devel libusb1-devel python3-pip
+          # Dawn from source wants Ninja 1.11 or newer.
+          pip3 install ninja
+          ln -sf "$(python3 -c 'import ninja; print(ninja.BIN_DIR)')/ninja" /usr/bin/ninja
+          ninja --version
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The version string is `git describe`; it needs the tags.
