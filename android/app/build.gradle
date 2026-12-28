@@ -19,6 +19,7 @@ def cmakeArguments = [
     "-DAURORA_SDL3_LINKAGE=static",
     "-DAURORA_DAWN_PROVIDER=auto",
     "-DAURORA_DAWN_LINKAGE=static",
+    "-DDAWN_BUILD_PROTOBUF=OFF",
     "-DAURORA_NOD_PROVIDER=vendor",
     "-DAURORA_NOD_LINKAGE=static",
 ]
