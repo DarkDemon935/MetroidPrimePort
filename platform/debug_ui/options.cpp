@@ -1380,6 +1380,12 @@ bool Achievements() {
 
 void SetAchievements(bool enabled) { StoreSetting(sAchievements, enabled); }
 
+bool AchievementEncore() { return Loaded(sAchievementEncore); }
+void SetAchievementEncore(bool enabled) { StoreSetting(sAchievementEncore, enabled); }
+
+bool AchievementSpectator() { return Loaded(sAchievementSpectator); }
+void SetAchievementSpectator(bool enabled) { StoreSetting(sAchievementSpectator, enabled); }
+
 void SetAchievementPlace(int place) {
   StoreSetting(sAchievementPlace, place >= 0 && place < kAchievementPlace_Count ? place : kAchievementPlace_BottomLeft);
 }
