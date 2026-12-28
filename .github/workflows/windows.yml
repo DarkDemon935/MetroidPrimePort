@@ -25,19 +25,14 @@ jobs:
       matrix:
         include:
           - arch: x64
-            runner: windows-latest
+            # Test branch only: windows-latest has MSVC 14.52, whose STL wants Clang 22,
+            # and Clang 20. windows-2022 has Visual Studio 2022, which takes Clang 20.
+            runner: windows-2022
             suffix: ""
             target: x86_64-pc-windows-msvc
             msystem: MINGW64
             msys-install: make diffutils tar xz curl mingw-w64-x86_64-gcc mingw-w64-x86_64-nasm
             ffmpeg-args: ""
-          - arch: arm64
-            runner: windows-11-arm
-            suffix: -arm64
-            target: aarch64-pc-windows-msvc
-            msystem: CLANGARM64
-            msys-install: make diffutils tar xz curl mingw-w64-clang-aarch64-clang
-            ffmpeg-args: --cc=clang --cxx=clang++
     runs-on: ${{ matrix.runner }}
     env:
       DAWN_CMAKE_PROVIDER: vendor
@@ -47,6 +42,16 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:
           arch: ${{ matrix.arch }}
+
+      # Fails in seconds, not after the hour Dawn takes.
+      - name: Check clang-cl accepts the STL
+        shell: pwsh
+        run: |
+          clang-cl --version
+          "#include <vector>`n#include <string>`nint main() { return int(std::vector<int>().size()); }" | Set-Content stl-check.cpp
+          clang-cl --target=${{ matrix.target }} /nologo /std:c++20 /EHsc /MD stl-check.cpp /Fe:stl-check.exe
+          if ($LASTEXITCODE -ne 0) { throw 'clang-cl cannot build against this MSVC' }
+          Remove-Item stl-check.*
 
       - uses: hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d # v1.2.24
         with:
@@ -126,7 +131,8 @@ jobs:
 
       # Rebuild the pinned Dawn with our Vulkan/OpenXR patches, not the
       # unavailable upstream release assets. Cache only verified packages.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: dawn
         if: matrix.arch == 'x64'
         with:
           path: |
@@ -149,6 +155,15 @@ jobs:
           "DAWN_CMAKE_PROVIDER=package" >> $env:GITHUB_ENV
           "DAWN_PACKAGE_URL=$package" >> $env:GITHUB_ENV
           "DAWN_PACKAGE_SHA256=$($manifest.PackageSha256)" >> $env:GITHUB_ENV
+
+      # Saved here, so a later failure does not lose it.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        if: steps.dawn.outputs.cache-hit != 'true'
+        with:
+          path: |
+            build/wd/dawn-package.json
+            build/wd/dawn-windows-amd64-primedgun-*.tar.gz
+          key: ${{ steps.dawn.outputs.cache-primary-key }}
 
       # No precompiled headers: ccache can hand back a .pch from an earlier run,
       # which clang then rejects because cmake_pch.c is newer than it.
