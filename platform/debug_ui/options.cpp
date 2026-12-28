@@ -1373,6 +1373,13 @@ void SetMouseAction(int button, int action) {
 bool SpeedrunTimer() { return Loaded(sSpeedrunTimer); }
 void SetSpeedrunTimer(bool enabled) { StoreSetting(sSpeedrunTimer, enabled); }
 
+bool Achievements() {
+  EnsureInitialized();
+  return sAchievements && !sOriginalExperience;
+}
+
+void SetAchievements(bool enabled) { StoreSetting(sAchievements, enabled); }
+
 bool LiveSplit() { return Loaded(sLiveSplit); }
 
 void SetLiveSplit(bool enabled) {
