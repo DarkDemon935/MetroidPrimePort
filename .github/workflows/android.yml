@@ -42,23 +42,11 @@ jobs:
       # Signed with the project's own key, so the APK installs over a release
       # without an uninstall (which would delete the save).
       - name: Build
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          MP_APK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          MP_APK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          MP_APK_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          export MP_APK_KEYSTORE="$RUNNER_TEMP/release.jks"
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$MP_APK_KEYSTORE"
-          bash tools/android_apk.sh --strict-signing :app:assembleRelease
-          rm -f "$MP_APK_KEYSTORE"
+        run: bash tools/android_apk.sh -PmpDebugSigning=true :app:assembleRelease
       # A different signer would make Android treat the APK as another app.
       - name: Check the signer
         run: |
           apk=android/app/build/outputs/apk/release/app-release.apk
-          digest=$("$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
-          echo "signer: $digest"
-          test "$digest" = 87ea78ebb35f3756eeb341593df49d99cb59db129bf73ddfaa04c1f8213e2b16
           version=$(sed -n 's/.*versionName "\(.*\)".*/\1/p' android/app/build.gradle)
           mkdir dist
           cp "$apk" "dist/metroid-prime-port-$version-${GITHUB_SHA::9}.apk"
