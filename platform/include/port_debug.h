@@ -676,8 +676,6 @@ bool TrilogyHud();
 void SetTrilogyHud(bool enabled);
 // Which parts of it (PortTrilogyHud::Part), all by default. A visor's changes at once.
 bool TrilogyHudPart(int part);
-// Picks a part; the HUD is the GameCube's when none is left Trilogy's.
-void SetTrilogyHudPart(int part, bool trilogy);
 // The beam shift's bindings (read by PortInputDevices, which pairs each with the D-pad
 // into the beam chords): slots 0 and 1 are keys
 // or mouse buttons (scancode or PAD_KEY_MOUSE_*), slot 2 a controller button
@@ -786,6 +784,8 @@ bool StartDreadSamusImport(const std::string& image, const std::string& keys);
 bool StartEchoesSuitsImport(const std::string& image);
 // The Prime 3 suits import (PortRemastered::StartPrime3SuitsImport), likewise.
 bool StartPrime3SuitsImport(const std::string& image);
+// The Prime pirates import (PortRemastered::StartPrimePiratesImport), likewise.
+bool StartPrimePiratesImport();
 // Memory card transfer to and from Dolphin (port_gci.h), for the overlay and
 // the console. Each returns a message for the user. Imports are refused in
 // game; `path` may be a .gci, a raw card image, a folder of .gci files or an

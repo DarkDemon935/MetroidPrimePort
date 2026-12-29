@@ -328,6 +328,14 @@ otherwise.
 | `MP_REMASTERED_TEXTURE_FORMAT` | by GPU | `bc` or `astc` forces the texture format (for testing). |
 | `MP_FFMPEG` | — | The ffmpeg program to decode the movies with. |
 
+### Metroid Prime Space Pirates
+
+Under F1 > Mods > Built-in mods > Metroid Prime: this game's own Space Pirates to play as, made from
+the disc being played, as the mod `prime-pirates`. **Play as a pirate** (`prime_pirate`, 0 for Samus)
+puts one in place of every suit's body from the next mod reload, over the other games' characters: 1
+the common one, 2 to 5 the Power, Ice, Wave and Plasma Troopers. Each has a skeleton of its own and
+fires from the weapon it carries.
+
 ### Metroid Dread Samus models
 
 The other model import, under F1 > Mods > Built-in mods > Metroid Dread: Samus's Power, Varia,
@@ -384,13 +392,9 @@ has their code; the import copies their frames, the HUD's text and the models, t
 they use into the mod `trilogy-hud`. A resource whose id the GameCube disc has with other contents
 gets an id of its own, so the rest of the game is unchanged.
 
-- **HUD style** picks the GameCube or the Trilogy HUD (`trilogy_hud`).
-  The pause screen and the crosshair stay the
-  GameCube's. Below it, each visor's HUD, the Morph Ball's and the helmet with the beam and visor menus
-  are picked one by one (`trilogy_hud_parts`). A visor's changes at once; the helmet and menus with
-  the next game loaded, or **Apply**.
-- **Scan Visor** also picks Trilogy's lens and its ring and brackets round what is pointed at, in place
-  of the GameCube's window and lines (the frames themselves are alike on both).
+- **HUD style** picks the GameCube or the Trilogy HUD, all of it (`trilogy_hud`), with Trilogy's scan
+  lens and reticle. The pause screen and the crosshair stay the GameCube's. The visors change at once;
+  the helmet and menus with the next game loaded, or **Apply**.
 - **Main menu videos** are Trilogy's title and file select ones, in the mod `trilogy-menu` (its longer
   demo videos are not copied).
 - The HUD's button pictures are the disc's, so they show the key or button in use, not the Wii
@@ -422,15 +426,14 @@ Power Suit stays Prime's.
   (`echoes_first_person_cannon`, on by default; console `echoescannon 0|1`) switches it, from the
   next beam selected.
 - "Play as" (`echoes_dark_samus`, 0 Samus, 1 Dark Samus, 2 her last form, the see-through one
-  of the final battle; console `darksamus 0|1|2`) puts Echoes'
+  of the final battle; console `darksamus 0-5`) puts Echoes'
   Dark Samus body in place of every suit's, in third person, cutscenes and the pause screen, and
   her Morph Ball (the one from the Aerie fight) in place of every suit's ball, from the next mod
   reload. Her skeleton and bind pose are Echoes Samus's, so she is fitted like the suits. The
   first-person arm stays the suit's (Echoes has none for her). Imports from before mod version 8
   have no ball, and from before 9 no last form; import again.
-  From 3 on it is a Space Pirate, on a skeleton of its own: 3 Prime's, 4 to 7 its Power, Ice, Wave and
-  Plasma Troopers (all five from the Prime disc), 8 Echoes', 9 its Dark Pirate, 10 its Pirate
-  Commando. They need an import from version 10 on.
+  From 3 on it is one of Echoes' Space Pirates, on a skeleton of its own: 3 the common one, 4 the Dark
+  Pirate, 5 the Pirate Commando. They need an import from version 11 on.
 
 ## Texture packs
 
