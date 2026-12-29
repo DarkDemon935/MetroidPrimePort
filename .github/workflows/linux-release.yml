@@ -57,6 +57,8 @@ jobs:
           real="$(find /usr/local -type f -name ninja -size +100k | head -1)"
           ln -sf "$real" /usr/bin/ninja
           ninja --version
+          # The distribution's Vulkan headers are older than the ones Dawn brings.
+          rm -rf /usr/include/vulkan /usr/include/vk_video
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The version string is `git describe`; it needs the tags.
