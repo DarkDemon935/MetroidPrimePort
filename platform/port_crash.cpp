@@ -513,8 +513,59 @@ void Install() {
 
 bool RequestStack(long threadId) {
 #if defined(_WIN32)
-  (void)threadId;
-  return false;
+  // Suspended only while its return addresses are read; the lines are written after.
+  const HANDLE thread = threadId != 0 ? OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION,
+                                                   FALSE, static_cast< DWORD >(threadId))
+                                      : nullptr;
+  if (thread == nullptr || SuspendThread(thread) == static_cast< DWORD >(-1)) {
+    return false;
+  }
+  uintptr_t frames[kMaxFrames];
+  int count = 0;
+  CONTEXT context{};
+  context.ContextFlags = CONTEXT_FULL;
+  if (GetThreadContext(thread, &context)) {
+#if defined(_M_ARM64)
+    auto& pc = context.Pc;
+#else
+    auto& pc = context.Rip;
+#endif
+    while (count < kMaxFrames && pc != 0) {
+      frames[count++] = static_cast< uintptr_t >(pc);
+      DWORD64 base = 0;
+      const auto function = RtlLookupFunctionEntry(pc, &base, nullptr);
+      if (function == nullptr) {
+        // A leaf function has none; only the first can be one.
+        if (count > 1) {
+          break;
+        }
+#if defined(_M_ARM64)
+        if (pc == context.Lr) {
+          break;
+        }
+        pc = context.Lr;
+#else
+        pc = *reinterpret_cast< const DWORD64* >(context.Rsp);
+        context.Rsp += 8;
+#endif
+        continue;
+      }
+      void* handler = nullptr;
+      DWORD64 establisher = 0;
+      RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, pc, function, &context, &handler, &establisher, nullptr);
+    }
+  }
+  ResumeThread(thread);
+  CloseHandle(thread);
+  Line title;
+  Emit(title.Add("watchdog: main thread stack:"));
+  for (int n = 0; n < count; ++n) {
+    Line line;
+    line.Add("watchdog:   #").Dec(static_cast< unsigned long >(n)).Add(" ");
+    Describe(line, frames[n]);
+    Emit(line);
+  }
+  return count != 0;
 #else
   // A library loaded later (a GPU driver) may have taken the signal; don't run its handler.
   struct sigaction current {};

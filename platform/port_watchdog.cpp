@@ -5,6 +5,16 @@
 #include "port_log.h"
 #include "port_log_file.h"
 
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
+
 #include <aurora/aurora.h>
 #include <aurora/phase.hpp>
 
@@ -124,7 +134,7 @@ void Heartbeat(unsigned frame) {
   static std::once_flag sStarted;
   std::call_once(sStarted, [] {
 #if defined(_WIN32)
-    sMainThread.store(0);
+    sMainThread.store(static_cast< long >(GetCurrentThreadId()));
 #else
 #if defined(__APPLE__)
     // PortCrash::RequestStack takes the pthread_t here (no tgkill on macOS).
