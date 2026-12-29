@@ -511,6 +511,21 @@ void Install() {
   CrashTest();
 }
 
+void ReportCaller() {
+#if defined(_WIN32)
+  void* frames[kMaxFrames];
+  const int count = CaptureStackBackTrace(1, kMaxFrames, frames, nullptr);
+  Line title;
+  Emit(title.Add("port: called from:"));
+  for (int n = 0; n < count; ++n) {
+    Line line;
+    line.Add("port:   #").Dec(static_cast< unsigned long >(n)).Add(" ");
+    Describe(line, reinterpret_cast< uintptr_t >(frames[n]));
+    Emit(line);
+  }
+#endif
+}
+
 bool RequestStack(long threadId) {
 #if defined(_WIN32)
   // Suspended only while its return addresses are read; the lines are written after.

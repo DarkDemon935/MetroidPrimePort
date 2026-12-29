@@ -18,6 +18,8 @@ void Install();
 // current stack into the log as "watchdog:" lines (needs Install), then carry on.
 // False when the request could not be sent, and always on Windows.
 bool RequestStack(long threadId);
+// The calling thread's own stack into the log, as RequestStack writes one (Windows only).
+void ReportCaller();
 
 // Call from a catch block: logs the exception's type and what(), then aborts, so the
 // crash report follows.

@@ -21,6 +21,7 @@
 #include <unistd.h>
 #endif
 
+#include "port_crash.h"
 #include "port_log.h"
 #endif
 
@@ -259,6 +260,7 @@ void* CGameAllocator::Alloc(size_t size, const EHint hint, const EScope scope, c
         fprintf(stderr, " %d", n);
       }
       fprintf(stderr, "\n");
+      PortCrash::ReportCaller();
       DumpAllocations();
       return nullptr;
     }

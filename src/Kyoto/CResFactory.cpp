@@ -298,6 +298,19 @@ CResFactory::SLoadingData::~SLoadingData() {
   }
 }
 
+#ifdef TARGET_PC
+// A compressed resource whose bytes are not one: the retail loop would spin on it for ever. Named,
+// then thrown, which ends the game with a report.
+[[noreturn]] static void PortReportBadStream(const SObjectTag& tag, int size, uint length, unsigned long in,
+                                             unsigned long out, int result) {
+  const uint type = tag.GetType();
+  PortLog::Write("resource: %c%c%c%c %08X does not decompress: %d bytes, says %u, read %lu, made %lu, zlib %d\n",
+                 char(type >> 24), char(type >> 16), char(type >> 8), char(type), uint(tag.GetId()), size, length, in, out,
+                 result);
+  throw std::runtime_error("Compressed resource damaged");
+}
+#endif
+
 bool CResFactory::SLoadingData::PumpDecompression(uint time) {
   CStopwatch timer;
   z_stream_s* zip = x24_zip.get();
@@ -323,6 +336,11 @@ bool CResFactory::SLoadingData::PumpDecompression(uint time) {
     x1c_decompBuffer = rstl::auto_ptr< uchar[] >(rs_new uchar[length]);
   }
 
+#ifdef TARGET_PC
+  if (length > (128u << 20)) {
+    PortReportBadStream(x0_tag, x2c_size, length, 0, 0, 0);
+  }
+#endif
   const int size = x2c_size;
   uchar* compressed = reinterpret_cast< uchar* >(buffer + 1);
   while ((time == 0 || timer.GetElapsedMicros() < time) && length != zip->total_out) {
@@ -336,8 +354,19 @@ bool CResFactory::SLoadingData::PumpDecompression(uint time) {
       zip->next_out = x1c_decompBuffer.get() + zip->total_out;
       zip->avail_out = length - zip->total_out;
     }
-    inflate(zip, Z_NO_FLUSH);
+    const int result = inflate(zip, Z_NO_FLUSH);
+#ifdef TARGET_PC
+    if (result != Z_OK && result != Z_STREAM_END && result != Z_BUF_ERROR) {
+      PortReportBadStream(x0_tag, size, length, zip->total_in, zip->total_out, result);
+    }
+#endif
   }
+#ifdef TARGET_PC
+  // All read and not all there: asked again it would never end.
+  if (length != zip->total_out && zip->avail_in == 0 && static_cast< int >(zip->total_in) >= size - 4) {
+    PortReportBadStream(x0_tag, size, length, zip->total_in, zip->total_out, 0);
+  }
+#endif
 
   if (length == zip->total_out) {
     inflateEnd(zip);
