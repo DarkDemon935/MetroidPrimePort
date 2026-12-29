@@ -1,158 +1,50 @@
 name: linux-release
 
-# Builds the Linux release artefacts (AppImage and tarball) on an old glibc.
-#
-# A binary only runs on systems whose glibc and libstdc++ are at least as new
-# as the ones it was linked against, and a desktop build picks up whatever the
-# build host has (issue #3: a 0.12.0 AppImage needing glibc 2.43 refused to
-# start on LMDE). AlmaLinux 9 has glibc 2.34; gcc-toolset links the parts of
-# its newer libstdc++ that the system one lacks statically, so the result needs
-# nothing past the system's GLIBCXX_3.4.29. The last step checks that.
+# Test branch only: a plain build on Ubuntu with the project's own Dawn package.
 on:
   workflow_dispatch:
 
-# Nothing here writes to the repository.
 permissions:
   contents: read
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: x86_64
-            runner: ubuntu-24.04
-            ld: ld-linux-x86-64
-          # Native arm64 runner (free for public repositories); Dawn and nod
-          # have linux-aarch64 prebuilts, so nothing is cross-compiled.
-          - arch: aarch64
-            runner: ubuntu-24.04-arm
-            ld: ld-linux-aarch64
-    runs-on: ${{ matrix.runner }}
-    container: almalinux:9
-    env:
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
-      # Each run saves its own entry of up to this size in the repository's
-      # shared 10 GB of cache; cache-prune deletes the superseded ones.
-      CCACHE_MAXSIZE: 1G
-      MAX_GLIBC: "2.34"
-      MAX_GLIBCXX: "3.4.29"
+    runs-on: ubuntu-24.04
     steps:
-      - name: Dependencies
-        run: |
-          dnf install -y epel-release dnf-plugins-core
-          dnf config-manager --set-enabled crb
-          dnf install -y --allowerasing gcc-toolset-14-gcc gcc-toolset-14-gcc-c++ \
-            cmake ninja-build git curl file findutils binutils python3 \
-            alsa-lib-devel pulseaudio-libs-devel libX11-devel libXext-devel \
-            libXinerama-devel libXrandr-devel libXcursor-devel libXi-devel libXfixes-devel \
-            libXScrnSaver-devel libXtst-devel wayland-devel wayland-protocols-devel \
-            libxkbcommon-devel mesa-libEGL-devel mesa-libGL-devel \
-            freetype-devel libpng-devel zlib-devel bzip2-devel brotli-devel \
-            libzstd-devel openssl-devel ccache \
-            systemd-devel libusb1-devel python3-pip
-          # Dawn from source wants Ninja 1.11 or newer.
-          pip3 install --prefix /usr/local ninja
-          real="$(find /usr/local -type f -name ninja -size +100k | head -1)"
-          ln -sf "$real" /usr/bin/ninja
-          ninja --version
-          # The distribution's Vulkan headers are older than the ones Dawn brings.
-          rm -rf /usr/include/vulkan /usr/include/vk_video
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The version string is `git describe`; it needs the tags.
           fetch-depth: 0
-      # ccache keeps the objects between runs, and the unpacked dependency
-      # sources skip the downloads in Configure, as in windows.yml.
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld ninja-build python3-venv libasound2-dev libpulse-dev libx11-dev \
+            libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxinerama-dev libxfixes-dev libxss-dev libxtst-dev \
+            libx11-xcb-dev libwayland-dev wayland-protocols libxkbcommon-dev libegl-dev libgl-dev libfreetype-dev \
+            libpng-dev zlib1g-dev libbz2-dev libbrotli-dev libzstd-dev libssl-dev libudev-dev libusb-1.0-0-dev
+          cmake --version; ninja --version; clang --version
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .ccache
-          key: ccache-linux-${{ matrix.arch }}-${{ github.sha }}
-          restore-keys: ccache-linux-${{ matrix.arch }}-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            build/port-gcc/_deps/*-src
-            build/port-gcc/_deps/*-subbuild
-          key: deps-linux-${{ matrix.arch }}-${{ hashFiles('CMakeLists.txt', 'extern/aurora/**/CMakeLists.txt', 'extern/aurora/**/*.cmake') }}
+          path: ~/dawnpkg
+          key: linux-dawn-${{ hashFiles('quest/dawn/**', 'tools/build-linux-dawn.sh') }}
+      - name: Dawn
+        run: |
+          if ! ls ~/dawnpkg/*.tar.gz 2>/dev/null; then
+            bash tools/build-linux-dawn.sh | tee /tmp/dawn.log | grep -vE '^\[[0-9]+/[0-9]+\] (Building|Generating)' 
+            pkg=$(sed -nE 's/.*-DAURORA_DAWN_PACKAGE_URL=([^ ]+).*/\1/p' /tmp/dawn.log | tail -1)
+            mkdir -p ~/dawnpkg && cp "$pkg" ~/dawnpkg/
+          fi
       - name: Configure
         run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          source /opt/rh/gcc-toolset-14/enable
-          cmake -S . -B build/port-gcc -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-            -DAURORA_ENABLE_TESTS=OFF -DMP_BUILD_TESTS=ON \
-            -DDAWN_BUILD_PROTOBUF=OFF -DDAWN_USE_GLFW=OFF -DDAWN_BUILD_SAMPLES=OFF
-      - name: Build
-        run: |
-          source /opt/rh/gcc-toolset-14/enable
-          cmake --build build/port-gcc -j 4
-          ccache -s
-      # Test branch only: some tests already fail without these changes.
-      - name: Test
+          pkg=$(ls ~/dawnpkg/*.tar.gz)
+          cmake -S . -B build/port -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_CXX_COMPILER=clang++ -DAURORA_ENABLE_TESTS=OFF -DMP_BUILD_TESTS=ON -DAURORA_DAWN_PROVIDER=package \
+            -DAURORA_DAWN_PACKAGE_URL="$pkg" -DAURORA_DAWN_PACKAGE_SHA256="$(sha256sum "$pkg" | cut -d' ' -f1)"
+      - name: Build the game
+        run: cmake --build build/port --target metroid_prime_port -j 4
+      - name: Version
+        run: build/port/metroid_prime_port --version
+      - name: Tests
         continue-on-error: true
-        run: ctest --test-dir build/port-gcc -L port --output-on-failure
-      - name: Check the glibc and libstdc++ floor
         run: |
-          bin=build/port-gcc/metroid_prime_port
-          "$bin" --version
-          too_new() {  # $1 = prefix, $2 = highest allowed version
-            objdump -T "$bin" | grep -oE "\($1_[0-9.]+\)" | tr -d '()' | sort -Vu |
-              awk -F_ '{ print $NF }' |
-              while read -r v; do
-                [ "$(printf '%s\n%s\n' "$v" "$2" | sort -V | tail -1)" = "$2" ] || echo "$1_$v"
-              done
-          }
-          bad="$(too_new GLIBC "$MAX_GLIBC")$(too_new GLIBCXX "$MAX_GLIBCXX")$(too_new CXXABI 1.3.13)"
-          if [ -n "$bad" ]; then
-            echo "symbol versions newer than the floor:" >&2
-            echo "$bad" >&2
-            objdump -T "$bin" | grep -E "$(echo $bad | tr ' ' '|')" >&2
-            exit 1
-          fi
-          echo "needs at most glibc $MAX_GLIBC, GLIBCXX $MAX_GLIBCXX"
-          # SDL builds its HIDAPI hidraw backend only with libudev.h; without it
-          # no controller gyro is found (issue #82). Both libraries are dlopened.
-          nm "$bin" | grep -q PLATFORM_hid_enumerate ||
-            { echo "SDL was built without the hidraw HIDAPI backend (libudev.h missing)" >&2; exit 1; }
-          # Only libraries with stable sonames (MP_BUNDLED_DEPS, issue #27).
-          extra="$(readelf -d "$bin" | grep -oP 'NEEDED.*\[\K[^]]+' |
-            grep -vxE 'lib(ssl|crypto)\.so\.3|lib(z|zstd)\.so\.1|libstdc\+\+\.so\.6|lib(m|c)\.so\.6|libgcc_s\.so\.1|${{ matrix.ld }}\.so\.[12]' || true)"
-          if [ -n "$extra" ]; then
-            echo "unexpected shared libraries:" $extra >&2
-            exit 1
-          fi
-      # The debug info is most of the binary (~400 MB of ~430) and nothing reads it
-      # at run time: the crash log gives "module+0xoffset" (port_crash.cpp). It is
-      # split off into a .debug file, shipped beside the release, that addr2line
-      # takes for those offsets; the symbol table stays in the binary.
-      - name: Split off the debug info
-        run: |
-          bin=build/port-gcc/metroid_prime_port
-          dbg=build/release/metroid-prime-port-linux-${{ matrix.arch }}.debug
-          mkdir -p build/release
-          objcopy --only-keep-debug --compress-debug-sections=zlib "$bin" "$dbg"
-          strip --strip-debug "$bin"
-          objcopy --add-gnu-debuglink="$dbg" "$bin"
-          "$bin" --version
-          ls -l "$bin" "$dbg"
-      - name: Package
-        run: |
-          export APPIMAGE_EXTRACT_AND_RUN=1
-          bash tools/make_appimage.sh build/port-gcc build/appimage
-          d=build/release/metroid-prime-port-linux-${{ matrix.arch }}
-          mkdir -p "$d/share/licenses/metroid-prime-port"
-          cp build/port-gcc/metroid_prime_port "$d/"
-          bash tools/collect_licenses.sh build/port-gcc "$d/share/licenses/metroid-prime-port"
-          tar -C build/release -czf build/release/metroid-prime-port-linux-${{ matrix.arch }}.tar.gz \
-            metroid-prime-port-linux-${{ matrix.arch }}
-          mv build/appimage/MetroidPrime-${{ matrix.arch }}.AppImage build/release/
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          # The x86_64 name is kept so existing release scripts still find it.
-          name: metroid_prime_port-linux${{ matrix.arch != 'x86_64' && format('-{0}', matrix.arch) || '' }}
-          path: |
-            build/release/MetroidPrime-${{ matrix.arch }}.AppImage
-            build/release/metroid-prime-port-linux-${{ matrix.arch }}.tar.gz
-            build/release/metroid-prime-port-linux-${{ matrix.arch }}.debug
+          cmake --build build/port -j 4
+          ctest --test-dir build/port -L port --output-on-failure
